@@ -1,0 +1,26 @@
+name: Publish the download files
+on:
+  push:
+    paths: ['parts/SHA256']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join and check the files
+        working-directory: parts
+        run: |
+          for f in $(awk '{print $2}' SHA256); do [ -e "$f" ] || cat "$f".part* > "$f"; done
+          sha256sum -c SHA256
+      - name: Make the release
+        working-directory: parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          V=v$(cat VERSION); F=$(awk '{print $2}' SHA256)
+          gh release view "$V" -R "$R" >/dev/null 2>&1 || gh release create "$V" -R "$R" --title "TripTorque ${V#v}" --notes "Get the right file for your device at https://triptorque.web.app/#download"
+          gh release upload "$V" $F -R "$R" --clobber
